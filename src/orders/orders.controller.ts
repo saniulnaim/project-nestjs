@@ -1,21 +1,20 @@
 import {
-  Body,
   Controller,
   Get,
   HttpCode,
   Param,
   Patch,
   Post,
-  Query,
   UseGuards,
 } from '@nestjs/common';
+import { ApiBearerAuth } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { idPipe } from '../common/pipes/id.pipe.js';
-import { StandardSchemaPipe } from '../common/pipes/standard-schema.pipe.js';
+import { ZodBody, ZodQuery } from '../common/docs/zod-params.js';
 import { Role } from '../users/entities/user.entity.js';
 import {
   listOrdersQuerySchema,
@@ -26,6 +25,7 @@ import {
 import { OrdersService } from './orders.service.js';
 
 @Controller('orders')
+@ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
@@ -38,7 +38,7 @@ export class OrdersController {
   @Get()
   findAll(
     @CurrentUser() user: AuthUser,
-    @Query(new StandardSchemaPipe(listOrdersQuerySchema)) query: ListOrdersQuery,
+    @ZodQuery(listOrdersQuerySchema) query: ListOrdersQuery,
   ) {
     return this.ordersService.findAll(user, query);
   }
@@ -55,7 +55,7 @@ export class OrdersController {
   @Roles(Role.ADMIN)
   updateStatus(
     @Param('id', idPipe('order')) id: number,
-    @Body(new StandardSchemaPipe(updateOrderStatusSchema)) dto: UpdateOrderStatusDto,
+    @ZodBody(updateOrderStatusSchema) dto: UpdateOrderStatusDto,
   ) {
     return this.ordersService.updateStatus(id, dto.status);
   }

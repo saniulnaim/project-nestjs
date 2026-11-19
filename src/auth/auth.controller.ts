@@ -1,12 +1,12 @@
 import {
-  Body,
   Controller,
   Get,
   HttpCode,
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { StandardSchemaPipe } from '../common/pipes/standard-schema.pipe.js';
+import { ApiBearerAuth } from '@nestjs/swagger';
+import { ZodBody } from '../common/docs/zod-params.js';
 import type { AuthUser } from './auth-user.js';
 import { AuthService } from './auth.service.js';
 import { CurrentUser } from './current-user.decorator.js';
@@ -23,17 +23,18 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('register')
-  register(@Body(new StandardSchemaPipe(registerSchema)) dto: RegisterDto) {
+  register(@ZodBody(registerSchema) dto: RegisterDto) {
     return this.authService.register(dto);
   }
 
   @Post('login')
   @HttpCode(200)
-  login(@Body(new StandardSchemaPipe(loginSchema)) dto: LoginDto) {
+  login(@ZodBody(loginSchema) dto: LoginDto) {
     return this.authService.login(dto);
   }
 
   @Get('me')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   me(@CurrentUser() user: AuthUser) {
     return this.authService.getProfile(user.id);

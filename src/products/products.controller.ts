@@ -1,5 +1,4 @@
 import {
-  Body,
   Controller,
   Delete,
   Get,
@@ -7,14 +6,14 @@ import {
   Param,
   Patch,
   Post,
-  Query,
   UseGuards,
 } from '@nestjs/common';
+import { ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { idPipe } from '../common/pipes/id.pipe.js';
-import { StandardSchemaPipe } from '../common/pipes/standard-schema.pipe.js';
+import { ZodBody, ZodQuery } from '../common/docs/zod-params.js';
 import { Role } from '../users/entities/user.entity.js';
 import {
   createProductSchema,
@@ -32,7 +31,7 @@ export class ProductsController {
 
   @Get()
   findAll(
-    @Query(new StandardSchemaPipe(listProductsQuerySchema)) query: ListProductsQuery,
+    @ZodQuery(listProductsQuerySchema) query: ListProductsQuery,
   ) {
     return this.productsService.findAll(query);
   }
@@ -43,24 +42,27 @@ export class ProductsController {
   }
 
   @Post()
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
-  create(@Body(new StandardSchemaPipe(createProductSchema)) dto: CreateProductDto) {
+  create(@ZodBody(createProductSchema) dto: CreateProductDto) {
     return this.productsService.create(dto);
   }
 
   @Patch(':id')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   update(
     @Param('id', idPipe('product')) id: number,
-    @Body(new StandardSchemaPipe(updateProductSchema)) dto: UpdateProductDto,
+    @ZodBody(updateProductSchema) dto: UpdateProductDto,
   ) {
     return this.productsService.update(id, dto);
   }
 
   @Delete(':id')
   @HttpCode(204)
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   remove(@Param('id', idPipe('product')) id: number) {

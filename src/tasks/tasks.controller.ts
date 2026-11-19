@@ -1,5 +1,4 @@
 import {
-  Body,
   Controller,
   Delete,
   Get,
@@ -7,8 +6,8 @@ import {
   Param,
   Patch,
   Post,
-  Query,
 } from '@nestjs/common';
+import { ZodBody, ZodQuery } from '../common/docs/zod-params.js';
 import { StandardSchemaPipe } from '../common/pipes/standard-schema.pipe.js';
 import { createTaskSchema, type CreateTaskDto } from './dto/create-task.dto.js';
 import { updateTaskSchema, type UpdateTaskDto } from './dto/update-task.dto.js';
@@ -27,13 +26,13 @@ export class TasksController {
   constructor(private readonly tasksService: TasksService) {}
 
   @Post()
-  create(@Body(new StandardSchemaPipe(createTaskSchema)) dto: CreateTaskDto) {
+  create(@ZodBody(createTaskSchema) dto: CreateTaskDto) {
     return this.tasksService.create(dto);
   }
 
   @Get()
   findAll(
-    @Query(new StandardSchemaPipe(listTasksQuerySchema)) query: ListTasksQuery,
+    @ZodQuery(listTasksQuerySchema) query: ListTasksQuery,
   ) {
     return this.tasksService.findAll(query.completed);
   }
@@ -46,7 +45,7 @@ export class TasksController {
   @Patch(':id')
   update(
     @Param('id', idPipe()) id: number,
-    @Body(new StandardSchemaPipe(updateTaskSchema)) dto: UpdateTaskDto,
+    @ZodBody(updateTaskSchema) dto: UpdateTaskDto,
   ) {
     return this.tasksService.update(id, dto);
   }

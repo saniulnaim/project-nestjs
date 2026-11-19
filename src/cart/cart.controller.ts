@@ -1,5 +1,4 @@
 import {
-  Body,
   Controller,
   Delete,
   Get,
@@ -9,11 +8,12 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { ApiBearerAuth } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { idPipe } from '../common/pipes/id.pipe.js';
-import { StandardSchemaPipe } from '../common/pipes/standard-schema.pipe.js';
+import { ZodBody } from '../common/docs/zod-params.js';
 import { CartService } from './cart.service.js';
 import {
   addCartItemSchema,
@@ -24,6 +24,7 @@ import {
 
 // Every route works on the caller's own cart.
 @Controller('cart')
+@ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
 export class CartController {
   constructor(private readonly cartService: CartService) {}
@@ -42,7 +43,7 @@ export class CartController {
   @Post('items')
   addItem(
     @CurrentUser() user: AuthUser,
-    @Body(new StandardSchemaPipe(addCartItemSchema)) dto: AddCartItemDto,
+    @ZodBody(addCartItemSchema) dto: AddCartItemDto,
   ) {
     return this.cartService.addItem(user.id, dto.productId, dto.quantity);
   }
@@ -51,7 +52,7 @@ export class CartController {
   updateItem(
     @CurrentUser() user: AuthUser,
     @Param('itemId', idPipe('cart item')) itemId: number,
-    @Body(new StandardSchemaPipe(updateCartItemSchema)) dto: UpdateCartItemDto,
+    @ZodBody(updateCartItemSchema) dto: UpdateCartItemDto,
   ) {
     return this.cartService.setQuantity(user.id, itemId, dto.quantity);
   }

@@ -1,5 +1,4 @@
 import {
-  Body,
   Controller,
   Delete,
   Get,
@@ -9,16 +8,15 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { idPipe } from '../common/pipes/id.pipe.js';
-import { StandardSchemaPipe } from '../common/pipes/standard-schema.pipe.js';
+import { ZodBody } from '../common/docs/zod-params.js';
 import { Role } from '../users/entities/user.entity.js';
 import { CategoriesService } from './categories.service.js';
 import { categorySchema, type CategoryDto } from './dto/category.dto.js';
-
-const categoryBody = () => new StandardSchemaPipe(categorySchema);
 
 @Controller('categories')
 export class CategoriesController {
@@ -35,24 +33,27 @@ export class CategoriesController {
   }
 
   @Post()
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
-  create(@Body(categoryBody()) dto: CategoryDto) {
+  create(@ZodBody(categorySchema) dto: CategoryDto) {
     return this.categoriesService.create(dto);
   }
 
   @Patch(':id')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   update(
     @Param('id', idPipe('category')) id: number,
-    @Body(categoryBody()) dto: CategoryDto,
+    @ZodBody(categorySchema) dto: CategoryDto,
   ) {
     return this.categoriesService.update(id, dto);
   }
 
   @Delete(':id')
   @HttpCode(204)
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   remove(@Param('id', idPipe('category')) id: number) {
