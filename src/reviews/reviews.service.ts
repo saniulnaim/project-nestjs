@@ -8,6 +8,7 @@ import { Repository } from 'typeorm';
 import { Product } from '../products/entities/product.entity.js';
 import { pageMeta, paginate } from '../common/pagination.js';
 import type { CreateReviewDto, ListReviewsQuery } from './dto/review.dto.js';
+import { toReviewListItem, toReviewResponse } from './reviews.mapper.js';
 import { ReviewsRepository } from './reviews.repository.js';
 
 @Injectable()
@@ -33,13 +34,7 @@ export class ReviewsService {
 
     const review = await this.reviews.create({ userId, productId, ...dto });
 
-    return {
-      id: review.id,
-      productId: review.productId,
-      rating: review.rating,
-      comment: review.comment,
-      createdAt: review.createdAt,
-    };
+    return toReviewResponse(review);
   }
 
   async list(productId: number, query: ListReviewsQuery) {
@@ -53,13 +48,7 @@ export class ReviewsService {
     );
 
     return {
-      data: rows.map((r) => ({
-        id: r.id,
-        rating: r.rating,
-        comment: r.comment,
-        createdAt: r.createdAt,
-        reviewer: r.user?.name ?? 'Unknown',
-      })),
+      data: rows.map(toReviewListItem),
       meta: pageMeta(query.page, query.limit, total),
     };
   }
