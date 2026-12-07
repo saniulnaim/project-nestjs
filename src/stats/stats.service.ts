@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { SalesByDayQuery, TopProductsQuery } from './dto/stats.dto.js';
+import type {
+  LowStockQuery,
+  SalesByDayQuery,
+  TopProductsQuery,
+} from './dto/stats.dto.js';
 import { StatsRepository } from './stats.repository.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -24,6 +28,16 @@ export class StatsService {
       totalRevenueCents: data.reduce((sum, r) => sum + r.revenueCents, 0),
       data,
     };
+  }
+
+  async lowStock(query: LowStockQuery) {
+    const data = await this.stats.lowStock(
+      query.threshold,
+      query.category ?? null,
+      query.limit,
+    );
+
+    return { threshold: query.threshold, count: data.length, data };
   }
 
   topProducts(query: TopProductsQuery) {

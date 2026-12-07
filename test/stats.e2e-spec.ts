@@ -106,6 +106,82 @@ describe('Admin stats (e2e)', () => {
     });
   });
 
+  describe('GET /admin/stats/low-stock', () => {
+    let books: { id: number };
+
+    beforeEach(async () => {
+      const cat = await http().post('/categories').set(bearer(admin)).send({ name: 'Books' });
+      books = await createProduct(app, admin, {
+        name: 'Novel',
+        stock: 2,
+        categoryId: cat.body.id,
+      });
+      await createProduct(app, admin, { name: 'Atlas', stock: 2, categoryId: cat.body.id });
+      // explicit category: createProduct would otherwise reuse the first one listed
+      const gadgets = (await http().get(`/products/${mouse.id}`)).body.category.id;
+      await createProduct(app, admin, { name: 'Empty Box', stock: 0, categoryId: gadgets });
+    });
+
+    const lowStock = (qs = '') => http().get(`/admin/stats/low-stock${qs}`).set(bearer(admin));
+
+    it('lists products at or below the threshold, lowest stock first', async () => {
+      const res = await lowStock().expect(200);
+
+      // default threshold is 5; mouse and keyboard have stock 10
+      expect(res.body.threshold).toBe(5);
+      expect(res.body.count).toBe(3);
+      expect(res.body.data.map((p: { name: string }) => p.name)).toEqual([
+        'Empty Box', // stock 0
+        'Atlas', // stock 2, name breaks the tie
+        'Novel',
+      ]);
+      expect(res.body.data[2]).toEqual({
+        productId: books.id,
+        name: 'Novel',
+        slug: 'novel',
+        category: 'Books',
+        stock: 2,
+      });
+    });
+
+    it('supports threshold, category and limit', async () => {
+      const wide = await lowStock('?threshold=10').expect(200);
+      expect(wide.body.count).toBe(5);
+
+      const onlyBooks = await lowStock('?category=books').expect(200);
+      expect(onlyBooks.body.data.map((p: { name: string }) => p.name)).toEqual(['Atlas', 'Novel']);
+
+      const one = await lowStock('?limit=1').expect(200);
+      expect(one.body.data).toHaveLength(1);
+      expect(one.body.count).toBe(1);
+    });
+
+    it('rejects bad input', async () => {
+      for (const qs of ['threshold=-1', 'threshold=abc', 'limit=0', 'limit=101', 'category=']) {
+        await lowStock(`?${qs}`).expect(400);
+      }
+    });
+
+    it('requires an admin', async () => {
+      await http().get('/admin/stats/low-stock').expect(401);
+      await http().get('/admin/stats/low-stock').set(bearer(customer)).expect(403);
+    });
+
+    it('treats SQL in the category filter as plain text', async () => {
+      const attacks = ["x' OR '1'='1", "books' --", "'; DROP TABLE products; --"];
+
+      for (const attack of attacks) {
+        const res = await lowStock(`?category=${encodeURIComponent(attack)}`).expect(200);
+        // nothing matches, and in particular "OR 1=1" does not return everything
+        expect(res.body).toEqual({ threshold: 5, count: 0, data: [] });
+      }
+
+      // the products table survived
+      const [{ total }] = await db.query(`SELECT COUNT(*) AS total FROM products`);
+      expect(total).toBe(5);
+    });
+  });
+
   describe('GET /admin/stats/top-products', () => {
     it('ranks by units sold and skips cancelled orders', async () => {
       const res = await http().get('/admin/stats/top-products').set(bearer(admin)).expect(200);

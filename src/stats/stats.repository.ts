@@ -15,10 +15,40 @@ export interface TopProductRow {
   revenueCents: number;
 }
 
+export interface LowStockRow {
+  productId: number;
+  name: string;
+  slug: string;
+  category: string;
+  stock: number;
+}
 
 @Injectable()
 export class StatsRepository {
   constructor(private readonly dataSource: DataSource) {}
+
+  /** Products with stock <= threshold, lowest stock first. */
+  lowStock(
+    threshold: number,
+    category: string | null,
+    limit: number,
+  ): Promise<LowStockRow[]> {
+    return this.dataSource.query(
+      `SELECT
+         p.id     AS productId,
+         p.name   AS name,
+         p.slug   AS slug,
+         c.name   AS category,
+         p.stock  AS stock
+       FROM products p
+       JOIN categories c ON c.id = p.categoryId
+       WHERE p.stock <= ?
+         AND (? IS NULL OR c.slug = ?)
+       ORDER BY p.stock ASC, p.name ASC
+       LIMIT ?`,
+      [threshold, category, category, limit],
+    );
+  }
 
   /** Orders and revenue per day, cancelled orders excluded. */
   salesByDay(from: string, to: string): Promise<SalesRow[]> {
