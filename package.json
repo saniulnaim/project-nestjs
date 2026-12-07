@@ -8,6 +8,10 @@
   "type": "module",
   "scripts": {
     "build": "nest build",
+    "migration:generate": "nest build && node --env-file .env node_modules/typeorm/cli.js migration:generate -d dist/database/data-source.js",
+    "migration:run": "nest build && node --env-file .env node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js",
+    "migration:revert": "nest build && node --env-file .env node_modules/typeorm/cli.js migration:revert -d dist/database/data-source.js",
+    "migration:show": "nest build && node --env-file .env node_modules/typeorm/cli.js migration:show -d dist/database/data-source.js",
     "db:seed": "nest build && node --env-file .env dist/seed.js",
     "deploy": "nest deploy",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
