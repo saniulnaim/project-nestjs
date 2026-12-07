@@ -8,12 +8,12 @@ import { Repository } from 'typeorm';
 import { Product } from '../products/entities/product.entity.js';
 import { pageMeta, paginate } from '../common/pagination.js';
 import type { CreateReviewDto, ListReviewsQuery } from './dto/review.dto.js';
-import { Review } from './entities/review.entity.js';
+import { ReviewsRepository } from './reviews.repository.js';
 
 @Injectable()
 export class ReviewsService {
   constructor(
-    @InjectRepository(Review) private readonly reviews: Repository<Review>,
+    private readonly reviews: ReviewsRepository,
     @InjectRepository(Product) private readonly products: Repository<Product>,
   ) {}
 
@@ -27,13 +27,11 @@ export class ReviewsService {
     await this.assertProductExists(productId);
 
     // one review per user and product (unique constraint on userId + productId)
-    if (await this.reviews.existsBy({ userId, productId })) {
+    if (await this.reviews.existsForUser(userId, productId)) {
       throw new ConflictException('You have already reviewed this product');
     }
 
-    const review = await this.reviews.save(
-      this.reviews.create({ userId, productId, ...dto }),
-    );
+    const review = await this.reviews.create({ userId, productId, ...dto });
 
     return {
       id: review.id,
@@ -48,13 +46,11 @@ export class ReviewsService {
     await this.assertProductExists(productId);
 
     const { skip, take } = paginate(query.page, query.limit);
-    const [rows, total] = await this.reviews.findAndCount({
-      where: { productId },
-      relations: { user: true },
-      order: { createdAt: 'DESC', id: 'DESC' },
+    const [rows, total] = await this.reviews.findPageByProduct(
+      productId,
       skip,
       take,
-    });
+    );
 
     return {
       data: rows.map((r) => ({
