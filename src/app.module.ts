@@ -7,6 +7,7 @@ import { OrdersModule } from './orders/orders.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
+import { StatsModule } from './stats/stats.module.js';
 import { databaseConfig } from './database/database.config.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
@@ -31,6 +32,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ReviewsModule,
     CartModule,
     OrdersModule,
+    StatsModule,
     TasksModule,
   ],
   controllers: [AppController],
