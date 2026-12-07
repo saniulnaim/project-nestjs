@@ -10,3 +10,20 @@ export default new DataSource({ // configure database connection and metadata co
   migrations: ['dist/database/migrations/*.js'],
   synchronize: false, // to stop auto synchronization of the database schema, we will use migrations instead
 });
+
+
+// PowerShell
+/*
+  Generate the migration
+  $env:DATABASE_URL = "file:./empty.db"
+  npm run migration:generate -- src/database/migrations/InitialSchema
+
+  Check it works on a fresh database (PowerShell)
+  $env:DATABASE_URL = "file:./verify.db"
+  npm run migration:run
+  npm run migration:generate -- --dryrun src/database/migrations/Check
+
+  Clean up (PowerShell)
+  Remove-Item empty.db, verify.db
+  Remove-Item Env:DATABASE_URL
+*/
