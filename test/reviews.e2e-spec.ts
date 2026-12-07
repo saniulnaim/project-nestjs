@@ -88,6 +88,50 @@ describe('Reviews (e2e)', () => {
     });
   });
 
+  describe('GET /products/:id/rating-summary', () => {
+    const summary = (id: number | string = productId) =>
+      http().get(`/products/${id}/rating-summary`);
+
+    it('returns zeros and a null average when there are no reviews', async () => {
+      const res = await summary().expect(200);
+      expect(res.body).toEqual({
+        productId,
+        count: 0,
+        average: null,
+        distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+      });
+    });
+
+    it('returns the count, rounded average and star histogram', async () => {
+      const bob = await registerCustomer(app, 'bob@example.com');
+      const carol = await registerCustomer(app, 'carol@example.com');
+      await review(jane, { rating: 5 }).expect(201);
+      await review(bob, { rating: 4 }).expect(201);
+      await review(carol, { rating: 4 }).expect(201);
+
+      const res = await summary().expect(200);
+      expect(res.body).toEqual({
+        productId,
+        count: 3,
+        average: 4.33,
+        distribution: { 1: 0, 2: 0, 3: 0, 4: 2, 5: 1 },
+      });
+    });
+
+    it('ignores reviews of other products', async () => {
+      const other = (await createProduct(app, admin, { name: 'Keyboard' })).id;
+      await review(jane, { rating: 1 }, other).expect(201);
+
+      const res = await summary().expect(200);
+      expect(res.body.count).toBe(0);
+    });
+
+    it('returns 404 for an unknown product and 400 for a bad id', async () => {
+      await summary(9999).expect(404);
+      await summary('abc').expect(400);
+    });
+  });
+
   describe('GET /products/:id/reviews', () => {
     const list = (query = '', id: number | string = productId) =>
       http().get(`/products/${id}/reviews${query}`);

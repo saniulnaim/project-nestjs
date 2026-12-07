@@ -13,11 +13,16 @@ import {
 } from './dto/review.dto.js';
 import { ReviewsService } from './reviews.service.js';
 
-@Controller('products/:id/reviews')
+@Controller('products/:id')
 export class ReviewsController {
   constructor(private readonly reviewsService: ReviewsService) {}
 
-  @Get()
+  @Get('rating-summary')
+  ratingSummary(@Param('id', idPipe('product')) productId: number) {
+    return this.reviewsService.ratingSummary(productId);
+  }
+
+  @Get('reviews')
   list(
     @Param('id', idPipe('product')) productId: number,
     @ZodQuery(listReviewsQuerySchema) query: ListReviewsQuery,
@@ -25,7 +30,7 @@ export class ReviewsController {
     return this.reviewsService.list(productId, query);
   }
 
-  @Post()
+  @Post('reviews')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   create(

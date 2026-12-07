@@ -35,6 +35,19 @@ export class ReviewsService {
     return toReviewResponse(review);
   }
 
+  async ratingSummary(productId: number) {
+    await this.assertProductExists(productId);
+
+    const { count, average, stars } = await this.reviews.ratingStats(productId);
+
+    return {
+      productId,
+      count,
+      average,
+      distribution: { 1: stars[0], 2: stars[1], 3: stars[2], 4: stars[3], 5: stars[4] },
+    };
+  }
+
   async list(productId: number, query: ListReviewsQuery) {
     await this.assertProductExists(productId);
 
