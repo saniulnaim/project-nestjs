@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import { DataSource } from 'typeorm';
 import { Category } from './categories/entities/category.entity.js';
 import { slugify } from './common/slug.js';
-import { entities } from './database/database.config.js';
+import { entities, migrationsGlob } from './database/database.config.js';
 import { Product } from './products/entities/product.entity.js';
 import { Role, User } from './users/entities/user.entity.js';
 
@@ -43,7 +43,10 @@ const dataSource = new DataSource({
   type: 'better-sqlite3',
   database: url.replace(/^file:/, ''),
   entities,
-  synchronize: true,
+  // the seed creates the schema through migrations too, so it works on an empty database
+  migrations: [migrationsGlob],
+  migrationsRun: true,
+  synchronize: false,
 });
 
 async function main() {

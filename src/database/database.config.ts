@@ -20,18 +20,35 @@ export const entities = [
 ];
 
 /**
+ * Compiled migrations sit next to this file (dist/database/migrations/*.js).
+ * Forward slashes, because the glob library treats backslashes as escapes.
+ */
+export const migrationsGlob = `${import.meta.dirname.replaceAll('\\', '/')}/migrations/*.js`;
+
+/**
  * SQLite file taken from DATABASE_URL ("file:./dev.db", same format as the
- * Express project). Use ":memory:" for a throwaway database in tests.
- * `synchronize` builds the tables from the entities; real migrations come
- * in Week 2.
+ * Express project).
+ *
+ * - ":memory:" (the e2e tests): tables are built straight from the entities, which
+ *   is fast. test/migrations.e2e-spec.ts checks that the migrations produce the same
+ *   schema, so this shortcut cannot hide a missing migration.
+ * - any file: the schema comes only from migrations, which run on startup. After
+ *   changing an entity, run `npm run migration:generate`.
  */
 export function databaseConfig(): TypeOrmModuleOptions {
   const url = process.env.DATABASE_URL ?? 'file:./dev.db';
+  const database = url.replace(/^file:/, '');
+
+  if (database === ':memory:') {
+    return { type: 'better-sqlite3', database, entities, synchronize: true };
+  }
 
   return {
     type: 'better-sqlite3',
-    database: url.replace(/^file:/, ''),
+    database,
     entities,
-    synchronize: true,
+    migrations: [migrationsGlob],
+    migrationsRun: true,
+    synchronize: false,
   };
 }
