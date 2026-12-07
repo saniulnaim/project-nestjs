@@ -22,6 +22,7 @@ export enum OrderStatus {
 }
 
 @Entity('orders')
+@Index(['status', 'createdAt'])
 export class Order {
   @PrimaryGeneratedColumn()
   id!: number;

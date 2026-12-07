@@ -1,6 +1,7 @@
 import {
   Column,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -15,9 +16,11 @@ export class OrderItem {
   @PrimaryGeneratedColumn()
   id!: number;
 
+  @Index()
   @Column({ type: 'integer' })
   orderId!: number;
 
+  @Index()
   @Column({ type: 'integer' })
   productId!: number;
 
