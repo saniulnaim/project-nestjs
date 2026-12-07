@@ -3,10 +3,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { Product } from '../products/entities/product.entity.js';
 import { pageMeta, paginate } from '../common/pagination.js';
+import { ProductsRepository } from '../products/products.repository.js';
 import type { CreateReviewDto, ListReviewsQuery } from './dto/review.dto.js';
 import { toReviewListItem, toReviewResponse } from './reviews.mapper.js';
 import { ReviewsRepository } from './reviews.repository.js';
@@ -15,11 +13,11 @@ import { ReviewsRepository } from './reviews.repository.js';
 export class ReviewsService {
   constructor(
     private readonly reviews: ReviewsRepository,
-    @InjectRepository(Product) private readonly products: Repository<Product>,
+    private readonly products: ProductsRepository,
   ) {}
 
   private async assertProductExists(id: number): Promise<void> {
-    if (!(await this.products.existsBy({ id }))) {
+    if (!(await this.products.exists(id))) {
       throw new NotFoundException('Product not found');
     }
   }
