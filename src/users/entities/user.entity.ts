@@ -10,6 +10,7 @@ import {
 } from 'typeorm';
 import { Cart } from '../../cart/entities/cart.entity.js';
 import { Order } from '../../orders/entities/order.entity.js';
+import { Review } from '../../reviews/entities/review.entity.js';
 
 export enum Role {
   CUSTOMER = 'CUSTOMER',
@@ -44,4 +45,7 @@ export class User {
 
   @OneToMany(() => Order, (order) => order.user)
   orders?: Relation<Order[]>;
+
+  @OneToMany(() => Review, (review) => review.user)
+  reviews?: Relation<Review[]>;
 }

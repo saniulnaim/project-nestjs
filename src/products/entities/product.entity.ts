@@ -13,6 +13,7 @@ import {
 import { CartItem } from '../../cart/entities/cart-item.entity.js';
 import { Category } from '../../categories/entities/category.entity.js';
 import { OrderItem } from '../../orders/entities/order-item.entity.js';
+import { Review } from '../../reviews/entities/review.entity.js';
 
 @Entity('products')
 export class Product {
@@ -54,4 +55,7 @@ export class Product {
 
   @OneToMany(() => OrderItem, (item) => item.product)
   orderItems?: Relation<OrderItem[]>;
+
+  @OneToMany(() => Review, (review) => review.product)
+  reviews?: Relation<Review[]>;
 }

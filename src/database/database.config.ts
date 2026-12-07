@@ -5,6 +5,7 @@ import { Category } from '../categories/entities/category.entity.js';
 import { OrderItem } from '../orders/entities/order-item.entity.js';
 import { Order } from '../orders/entities/order.entity.js';
 import { Product } from '../products/entities/product.entity.js';
+import { Review } from '../reviews/entities/review.entity.js';
 import { User } from '../users/entities/user.entity.js';
 
 export const entities = [
@@ -15,6 +16,7 @@ export const entities = [
   CartItem,
   Order,
   OrderItem,
+  Review,
 ];
 
 /**
