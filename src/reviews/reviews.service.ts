@@ -6,7 +6,8 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Product } from '../products/entities/product.entity.js';
-import type { CreateReviewDto } from './dto/review.dto.js';
+import { pageMeta, paginate } from '../common/pagination.js';
+import type { CreateReviewDto, ListReviewsQuery } from './dto/review.dto.js';
 import { Review } from './entities/review.entity.js';
 
 @Injectable()
@@ -40,6 +41,30 @@ export class ReviewsService {
       rating: review.rating,
       comment: review.comment,
       createdAt: review.createdAt,
+    };
+  }
+
+  async list(productId: number, query: ListReviewsQuery) {
+    await this.assertProductExists(productId);
+
+    const { skip, take } = paginate(query.page, query.limit);
+    const [rows, total] = await this.reviews.findAndCount({
+      where: { productId },
+      relations: { user: true },
+      order: { createdAt: 'DESC', id: 'DESC' },
+      skip,
+      take,
+    });
+
+    return {
+      data: rows.map((r) => ({
+        id: r.id,
+        rating: r.rating,
+        comment: r.comment,
+        createdAt: r.createdAt,
+        reviewer: r.user?.name ?? 'Unknown',
+      })),
+      meta: pageMeta(query.page, query.limit, total),
     };
   }
 }
