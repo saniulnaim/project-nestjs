@@ -6,9 +6,17 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import bcrypt from 'bcryptjs';
-import { Repository } from 'typeorm';
+import { DataSource, EntityManager, IsNull, Repository } from 'typeorm';
 import { User } from '../users/entities/user.entity.js';
-import type { LoginDto, RegisterDto } from './dto/auth.dto.js';
+import type { LoginDto, RefreshDto, RegisterDto } from './dto/auth.dto.js';
+import { RefreshToken } from './entities/refresh-token.entity.js';
+import {
+  TOKEN_TTL,
+  expiresAt,
+  generateToken,
+  hashToken,
+  isExpired,
+} from './tokens.js';
 
 const toPublicUser = (user: User) => ({
   id: user.id,
@@ -23,6 +31,9 @@ const toPublicUser = (user: User) => ({
 export class AuthService {
   constructor(
     @InjectRepository(User) private readonly users: Repository<User>,
+    @InjectRepository(RefreshToken)
+    private readonly refreshTokens: Repository<RefreshToken>,
+    private readonly dataSource: DataSource,
     private readonly jwt: JwtService,
   ) {}
 
@@ -75,13 +86,78 @@ export class AuthService {
     return toPublicUser(user);
   }
 
+  async refresh(dto: RefreshDto) {
+    const invalid = () => new UnauthorizedException('Invalid refresh token');
+
+    const stored = await this.refreshTokens.findOne({
+      where: { tokenHash: hashToken(dto.refreshToken) },
+      relations: { user: true },
+    });
+
+    if (!stored?.user) {
+      throw invalid();
+    }
+
+    if (stored.revokedAt) {
+      await this.refreshTokens.update(
+        { userId: stored.userId, revokedAt: IsNull() },
+        { revokedAt: new Date() },
+      );
+      throw invalid();
+    }
+
+    if (isExpired(stored.expiresAt)) {
+      throw new UnauthorizedException('Refresh token expired');
+    }
+
+    const refreshToken = await this.dataSource.transaction(async (manager) => {
+      // only one request can flip revokedAt from null; a parallel one gets 0 rows
+      const result = await manager.update(
+        RefreshToken,
+        { id: stored.id, revokedAt: IsNull() },
+        { revokedAt: new Date() },
+      );
+
+      if (!result.affected) {
+        throw invalid();
+      }
+
+      return this.issueRefreshToken(stored.userId, manager);
+    });
+
+    return {
+      user: toPublicUser(stored.user),
+      token: await this.signAccessToken(stored.user),
+      refreshToken,
+    };
+  }
+
+  /** Stores a new refresh token (hash only) and returns the plain token once. */
+  private async issueRefreshToken(
+    userId: number,
+    manager: EntityManager = this.dataSource.manager,
+  ): Promise<string> {
+    const { token, hash } = generateToken();
+
+    await manager.insert(RefreshToken, {
+      userId,
+      tokenHash: hash,
+      expiresAt: expiresAt(TOKEN_TTL.refresh),
+    });
+
+    return token;
+  }
+
+  private signAccessToken(user: User) {
+    return this.jwt.signAsync({ role: user.role }, { subject: String(user.id) });
+  }
+
+  /** Access token + refresh token for a user. */
   private async session(user: User) {
     return {
       user: toPublicUser(user),
-      token: await this.jwt.signAsync(
-        { role: user.role },
-        { subject: String(user.id) },
-      ),
+      token: await this.signAccessToken(user),
+      refreshToken: await this.issueRefreshToken(user.id),
     };
   }
 }

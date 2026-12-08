@@ -12,8 +12,10 @@ import { AuthService } from './auth.service.js';
 import { CurrentUser } from './current-user.decorator.js';
 import {
   loginSchema,
+  refreshSchema,
   registerSchema,
   type LoginDto,
+  type RefreshDto,
   type RegisterDto,
 } from './dto/auth.dto.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
@@ -31,6 +33,12 @@ export class AuthController {
   @HttpCode(200)
   login(@ZodBody(loginSchema) dto: LoginDto) {
     return this.authService.login(dto);
+  }
+
+  @Post('refresh')
+  @HttpCode(200)
+  refresh(@ZodBody(refreshSchema) dto: RefreshDto) {
+    return this.authService.refresh(dto);
   }
 
   @Get('me')

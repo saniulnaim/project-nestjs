@@ -11,7 +11,7 @@ is different in NestJS and tracks which steps are built.
 |---|---|---|
 | 1 | Schema: entities + migration | done |
 | 2 | Token helper, `Mailer` provider | done |
-| 3 | Refresh tokens: `POST /auth/refresh` | |
+| 3 | Refresh tokens: `POST /auth/refresh` | done |
 | 4 | `POST /auth/logout`, `/logout-all`, `/change-password` | |
 | 5 | Email verification, `VerifiedGuard` on checkout | |
 | 6 | `POST /auth/forgot-password`, `/reset-password` | |
@@ -82,3 +82,17 @@ Google id.
   changing that one line.
 - In tests, `app.get(Mailer)` returns the `DevMailer`, and `overrideProvider(Mailer)` swaps it
   (see `test/mail.e2e-spec.ts`).
+
+## Refresh tokens (step 3)
+
+- `POST /auth/register`, `/auth/login` and `/auth/refresh` return `{ user, token, refreshToken }`.
+  The access token (`token`) now lives **15 minutes** (`ACCESS_TOKEN_TTL` in `auth-user.ts`,
+  used by `JwtModule`); it was 1 hour before.
+- `POST /auth/refresh` with `{ refreshToken }`: the old token is marked `revokedAt` and a new
+  pair is returned. A token that was already used and shows up again revokes **all** refresh
+  tokens of that user (reuse detection). Unknown or reused: 401 `Invalid refresh token`;
+  expired: 401 `Refresh token expired`.
+- Two parallel requests with the same token: only one wins. The `UPDATE ... WHERE revokedAt IS NULL`
+  inside a transaction affects 1 row for the first and 0 for the second.
+- Difference from Express: the service uses `DataSource.transaction()` and passes the
+  `EntityManager` to the helper, where Prisma passed the `tx` client.

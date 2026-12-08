@@ -94,7 +94,7 @@ describe('Auth (e2e)', () => {
     expect(me.body.passwordHash).toBeUndefined();
   });
 
-  it('hashes the password and signs a 1 hour HS256 token', async () => {
+  it('hashes the password and signs a 15 minute HS256 token', async () => {
     const token = await register();
     const stored = await users.findOneByOrFail({ email: 'jane@example.com' });
     expect(stored.passwordHash).not.toBe('password123');
@@ -106,7 +106,7 @@ describe('Auth (e2e)', () => {
       .map((part) => JSON.parse(Buffer.from(part!, 'base64url').toString()));
     expect(header.alg).toBe('HS256');
     expect(payload).toMatchObject({ sub: String(stored.id), role: 'CUSTOMER' });
-    expect(payload.exp - payload.iat).toBe(3600);
+    expect(payload.exp - payload.iat).toBe(15 * 60);
   });
 
   it('rejects duplicate emails and invalid input', async () => {

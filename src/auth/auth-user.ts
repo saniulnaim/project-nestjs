@@ -6,6 +6,9 @@ export interface AuthUser {
   role: Role;
 }
 
+/** Short on purpose: a stolen access token is only useful for a few minutes. */
+export const ACCESS_TOKEN_TTL = '15m';
+
 export function getJwtSecret(): string {
   const secret = process.env.JWT_SECRET;
 
