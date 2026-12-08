@@ -10,7 +10,7 @@ is different in NestJS and tracks which steps are built.
 | Step | What | Status |
 |---|---|---|
 | 1 | Schema: entities + migration | done |
-| 2 | Token helper, `Mailer` provider | |
+| 2 | Token helper, `Mailer` provider | done |
 | 3 | Refresh tokens: `POST /auth/refresh` | |
 | 4 | `POST /auth/logout`, `/logout-all`, `/change-password` | |
 | 5 | Email verification, `VerifiedGuard` on checkout | |
@@ -68,3 +68,17 @@ cart and order, reverts and re-applies `AuthTokens`, and checks that every row s
 `dev.db` is updated automatically the next time the app starts (`migrationsRun: true`), or
 with `npm run migration:run`. Existing users keep working; they are unverified, with no
 Google id.
+
+## Token helper and mailer (step 2)
+
+- `src/auth/tokens.ts`: `generateToken()` (32 random bytes, base64url, plus its SHA-256 hash),
+  `hashToken`, `TOKEN_TTL` (refresh 30 d, verify 24 h, reset 1 h), `expiresAt`, `isExpired`.
+  Same behaviour as Express; the time is a parameter, so tests need no fake clock.
+- `src/mail/mailer.ts`: `Mailer` is an **abstract class**, not an interface. Nest injects by a
+  runtime value, and TypeScript interfaces disappear at runtime, so the abstract class is both
+  the contract and the injection token. `DevMailer` keeps an in-memory `outbox` and logs the
+  message (silent when `NODE_ENV=test`).
+- `src/mail/mail.module.ts` binds `Mailer` to `DevMailer`. A real SMTP sender replaces it by
+  changing that one line.
+- In tests, `app.get(Mailer)` returns the `DevMailer`, and `overrideProvider(Mailer)` swaps it
+  (see `test/mail.e2e-spec.ts`).
