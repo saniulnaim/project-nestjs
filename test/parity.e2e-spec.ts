@@ -17,7 +17,7 @@ describe('Express parity (e2e)', () => {
 
   it('answers unknown routes with a JSON 404', async () => {
     const res = await http().get('/nope').expect(404);
-    expect(res.body).toEqual({ message: 'Route not found' });
+    expect(res.body).toEqual({ message: 'Route not found: GET /nope' });
     await http().post('/products/1/nope').send({}).expect(404);
   });
 

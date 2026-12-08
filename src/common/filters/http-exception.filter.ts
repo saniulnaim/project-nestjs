@@ -8,14 +8,16 @@ import {
   type ArgumentsHost,
   type ExceptionFilter,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
 
   catch(exception: unknown, host: ArgumentsHost): void {
-    const res = host.switchToHttp().getResponse<Response>();
+    const http = host.switchToHttp();
+    const res = http.getResponse<Response>();
+    const req = http.getRequest<Request>();
 
     // The Express adapter turns the body-parser SyntaxError into
     // new BadRequestException(error.message), which is the only place a 400
@@ -35,7 +37,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       exception instanceof NotFoundException &&
       /^Cannot [A-Z]+ \//.test(exception.message)
     ) {
-      res.status(HttpStatus.NOT_FOUND).json({ message: 'Route not found' });
+      res.status(HttpStatus.NOT_FOUND).json({
+        message: `Route not found: ${req.method} ${req.originalUrl}`,
+      });
       return;
     }
 
