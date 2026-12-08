@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { DataSource } from 'typeorm';
+import { DataSource, In, IsNull } from 'typeorm';
 import { Category } from './categories/entities/category.entity.js';
 import { slugify } from './common/slug.js';
 import { entities, migrationsGlob } from './database/database.config.js';
@@ -74,6 +74,7 @@ async function main() {
         email: 'admin@example.com',
         name: 'Admin',
         role: Role.ADMIN,
+        emailVerifiedAt: new Date(),
         passwordHash: await bcrypt.hash(process.env.ADMIN_PASSWORD ?? 'admin12345', 10),
       }),
     );
@@ -91,10 +92,17 @@ async function main() {
             email,
             name: name.charAt(0).toUpperCase() + name.slice(1),
             passwordHash: customerPassword,
+            emailVerifiedAt: new Date(),
           }),
         )),
     );
   }
+
+  // demo accounts are trusted: also fixes a database seeded before email verification existed
+  await users.update(
+    { email: In(['admin@example.com', ...customers.map((name) => `${name}@example.com`)]), emailVerifiedAt: IsNull() },
+    { emailVerifiedAt: new Date() },
+  );
 
   for (const [categoryName, items] of Object.entries(catalog)) {
     const slug = slugify(categoryName);
