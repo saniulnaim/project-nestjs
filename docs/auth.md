@@ -166,3 +166,10 @@ is needed.
   guard on the route. Same behaviour, different place in the request pipeline.
 
 New env variables (also in `.env.example`): `APP_URL`, `GOOGLE_CLIENT_ID`, `AUTH_RATE_LIMIT_MAX`.
+
+## Parity with Express (Day 14)
+
+`test/auth-parity.e2e-spec.ts` replays `test/fixtures/auth-scenario.json` (36 steps: register,
+verify, refresh and replay, forgot/reset, change password, logout, Google 503, bad JSON, 404).
+Express replays an identical copy in `project-express/src/tests/auth-parity.test.ts`. A second
+test here fails if the two copies of the file differ. Comparison: `docs/auth-comparison.md`.
