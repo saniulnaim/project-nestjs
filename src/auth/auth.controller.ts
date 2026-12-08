@@ -11,9 +11,11 @@ import type { AuthUser } from './auth-user.js';
 import { AuthService } from './auth.service.js';
 import { CurrentUser } from './current-user.decorator.js';
 import {
+  changePasswordSchema,
   loginSchema,
   refreshSchema,
   registerSchema,
+  type ChangePasswordDto,
   type LoginDto,
   type RefreshDto,
   type RegisterDto,
@@ -39,6 +41,31 @@ export class AuthController {
   @HttpCode(200)
   refresh(@ZodBody(refreshSchema) dto: RefreshDto) {
     return this.authService.refresh(dto);
+  }
+
+  @Post('logout')
+  @HttpCode(204)
+  logout(@ZodBody(refreshSchema) dto: RefreshDto) {
+    return this.authService.logout(dto);
+  }
+
+  @Post('logout-all')
+  @HttpCode(204)
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  logoutAll(@CurrentUser() user: AuthUser) {
+    return this.authService.logoutAll(user.id);
+  }
+
+  @Post('change-password')
+  @HttpCode(204)
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  changePassword(
+    @CurrentUser() user: AuthUser,
+    @ZodBody(changePasswordSchema) dto: ChangePasswordDto,
+  ) {
+    return this.authService.changePassword(user.id, dto);
   }
 
   @Get('me')

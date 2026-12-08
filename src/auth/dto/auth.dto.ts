@@ -18,3 +18,15 @@ export const refreshSchema = z.strictObject({
 export type RefreshDto = z.infer<typeof refreshSchema>;
 export type RegisterDto = z.infer<typeof registerSchema>;
 export type LoginDto = z.infer<typeof loginSchema>;
+
+export const changePasswordSchema = z
+  .strictObject({
+    currentPassword: z.string().min(1).max(72),
+    newPassword: z.string().min(8).max(72),
+  })
+  .refine((v) => v.newPassword !== v.currentPassword, {
+    message: 'New password must be different',
+    path: ['newPassword'],
+  });
+
+export type ChangePasswordDto = z.infer<typeof changePasswordSchema>;

@@ -12,7 +12,7 @@ is different in NestJS and tracks which steps are built.
 | 1 | Schema: entities + migration | done |
 | 2 | Token helper, `Mailer` provider | done |
 | 3 | Refresh tokens: `POST /auth/refresh` | done |
-| 4 | `POST /auth/logout`, `/logout-all`, `/change-password` | |
+| 4 | `POST /auth/logout`, `/logout-all`, `/change-password` | done |
 | 5 | Email verification, `VerifiedGuard` on checkout | |
 | 6 | `POST /auth/forgot-password`, `/reset-password` | |
 | 7 | `POST /auth/google`, rate limits (`@nestjs/throttler`) | |
@@ -96,3 +96,18 @@ Google id.
   inside a transaction affects 1 row for the first and 0 for the second.
 - Difference from Express: the service uses `DataSource.transaction()` and passes the
   `EntityManager` to the helper, where Prisma passed the `tx` client.
+
+## Logout and change password (step 4)
+
+- `POST /auth/logout` `{ refreshToken }`: no access token needed, always 204. It **deletes** the
+  refresh token row (not "revoked"), so a late refresh with it is a plain 401 and does not
+  trigger reuse detection for the user's other devices.
+- `POST /auth/logout-all` (JWT): deletes all refresh tokens of the user, 204. The current access
+  token stays valid until its 15 minutes end.
+- `POST /auth/change-password` (JWT) `{ currentPassword, newPassword }`: 204. Wrong current
+  password (or a Google-only account) gives **400** `Current password is incorrect`, not 401,
+  because a 401 would make clients think the access token expired. Password update and deleting
+  all refresh tokens happen in one transaction.
+- **Nest trap:** the global `AllExceptionsFilter` turns `new BadRequestException('text')` into
+  `Invalid JSON body` (that form carries `error: 'Bad Request'`, which the filter uses to spot
+  body-parser errors). Throw `new BadRequestException({ message: '...' })` instead.

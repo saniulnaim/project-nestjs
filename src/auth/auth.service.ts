@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   UnauthorizedException,
@@ -8,7 +9,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import bcrypt from 'bcryptjs';
 import { DataSource, EntityManager, IsNull, Repository } from 'typeorm';
 import { User } from '../users/entities/user.entity.js';
-import type { LoginDto, RefreshDto, RegisterDto } from './dto/auth.dto.js';
+import type {
+  ChangePasswordDto,
+  LoginDto,
+  RefreshDto,
+  RegisterDto,
+} from './dto/auth.dto.js';
 import { RefreshToken } from './entities/refresh-token.entity.js';
 import {
   TOKEN_TTL,
@@ -130,6 +136,41 @@ export class AuthService {
       token: await this.signAccessToken(stored.user),
       refreshToken,
     };
+  }
+
+  async logout(dto: RefreshDto): Promise<void> {
+    await this.refreshTokens.delete({ tokenHash: hashToken(dto.refreshToken) });
+  }
+
+  /** Ends every session of the user (all devices). */
+  async logoutAll(userId: number): Promise<void> {
+    await this.refreshTokens.delete({ userId });
+  }
+
+  async changePassword(userId: number, dto: ChangePasswordDto): Promise<void> {
+    const user = await this.users.findOneBy({ id: userId });
+
+    if (!user) {
+      throw new UnauthorizedException('Unauthorized');
+    }
+
+    const valid =
+      user.passwordHash !== null &&
+      (await bcrypt.compare(dto.currentPassword, user.passwordHash));
+
+    // 400, not 401: a 401 would make clients think their access token expired.
+    // An object body, because the global filter treats BadRequestException('text')
+    // as a malformed-JSON error.
+    if (!valid) {
+      throw new BadRequestException({ message: 'Current password is incorrect' });
+    }
+
+    const passwordHash = await bcrypt.hash(dto.newPassword, 10);
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.update(User, { id: userId }, { passwordHash });
+      await manager.delete(RefreshToken, { userId });
+    });
   }
 
   /** Stores a new refresh token (hash only) and returns the plain token once. */
