@@ -98,7 +98,7 @@ describe('Auth (e2e)', () => {
     const token = await register();
     const stored = await users.findOneByOrFail({ email: 'jane@example.com' });
     expect(stored.passwordHash).not.toBe('password123');
-    expect(await bcrypt.compare('password123', stored.passwordHash)).toBe(true);
+    expect(await bcrypt.compare('password123', stored.passwordHash ?? '')).toBe(true);
 
     const [header, payload] = token
       .split('.')

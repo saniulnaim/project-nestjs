@@ -1,0 +1,70 @@
+# Auth system (NestJS)
+
+Day 13: the same auth system as `project-express/docs/auth.md`, with the same URLs, bodies,
+status codes and error messages. Read that file for the design (token lifetimes, rotation
+and reuse detection, why logout deletes tokens, enumeration safety). This file covers what
+is different in NestJS and tracks which steps are built.
+
+## Status
+
+| Step | What | Status |
+|---|---|---|
+| 1 | Schema: entities + migration | done |
+| 2 | Token helper, `Mailer` provider | |
+| 3 | Refresh tokens: `POST /auth/refresh` | |
+| 4 | `POST /auth/logout`, `/logout-all`, `/change-password` | |
+| 5 | Email verification, `VerifiedGuard` on checkout | |
+| 6 | `POST /auth/forgot-password`, `/reset-password` | |
+| 7 | `POST /auth/google`, rate limits (`@nestjs/throttler`) | |
+
+## Database (step 1)
+
+```
+users                + emailVerifiedAt  datetime, null until verified
+                     + googleId         varchar, unique, null unless Google sign-in
+                     ~ passwordHash     varchar, now nullable (Google-only accounts)
+
+refresh_tokens       id, userId (FK, cascade, indexed), tokenHash (unique),
+                     expiresAt, revokedAt?, createdAt
+verification_tokens  id, userId (FK, cascade), type (EMAIL_VERIFY | PASSWORD_RESET),
+                     tokenHash (unique), expiresAt, usedAt?, createdAt
+                     index (userId, type)
+```
+
+Entities: `src/users/entities/user.entity.ts`, `src/auth/entities/refresh-token.entity.ts`,
+`src/auth/entities/verification-token.entity.ts`. Migration:
+`src/database/migrations/1796719441872-AuthTokens.ts`.
+
+A user with `passwordHash = null` cannot log in with a password: `POST /auth/login` gives the
+same 401 as a wrong password.
+
+## The migration, and a TypeORM + SQLite trap
+
+Making `passwordHash` nullable and adding a unique column makes TypeORM rebuild the `users`
+table (create a new one, copy, drop, rename). `up()` is the generated one and is safe,
+because TypeORM switches foreign keys off before it opens the transaction.
+
+**`down()` is hand-written, for two reasons:**
+
+1. The generated one renames `users` to `temporary_users`. SQLite then rewrites the foreign
+   keys of `reviews`, `carts` and `orders` to point at `temporary_users`, which is dropped
+   afterwards. (The same bug as in `InitialSchema`.)
+2. **TypeORM opens the transaction before calling `down()`, but only switches foreign keys
+   off before `up()`.** `PRAGMA foreign_keys` does nothing inside a transaction, so during
+   `down()` they are still on. Then `DROP TABLE users` runs an implicit `DELETE`, and
+   `ON DELETE CASCADE` silently deletes the user's reviews. The hand-written `down()` ends
+   the transaction, switches foreign keys off, rebuilds `users` in its own transaction,
+   switches them on, and opens a transaction again for TypeORM to finish with.
+
+Rolling back drops the two token tables. A user without a password gets an empty
+`passwordHash` (the old column was `NOT NULL`); no password can match it.
+
+`test/migrations.e2e-spec.ts` covers this with real data: it inserts a user with a review,
+cart and order, reverts and re-applies `AuthTokens`, and checks that every row survived, that
+`PRAGMA foreign_key_check` is empty, and that the other tables still reference `users`.
+
+## Existing dev database
+
+`dev.db` is updated automatically the next time the app starts (`migrationsRun: true`), or
+with `npm run migration:run`. Existing users keep working; they are unverified, with no
+Google id.

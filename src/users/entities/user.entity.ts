@@ -25,11 +25,20 @@ export class User {
   @Column({ type: 'varchar', unique: true })
   email!: string;
 
-  @Column({ type: 'varchar' })
-  passwordHash!: string;
+  // null for users who only ever signed in with Google
+  @Column({ type: 'varchar', nullable: true })
+  passwordHash!: string | null;
 
   @Column({ type: 'varchar' })
   name!: string;
+
+  // null until the email address is verified
+  @Column({ type: 'datetime', nullable: true })
+  emailVerifiedAt!: Date | null;
+
+  // Google's stable user id, set for Google sign-in (unique when present)
+  @Column({ type: 'varchar', unique: true, nullable: true })
+  googleId!: string | null;
 
   @Column({ type: 'simple-enum', enum: Role, default: Role.CUSTOMER })
   role!: Role;

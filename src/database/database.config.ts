@@ -1,4 +1,6 @@
 import type { TypeOrmModuleOptions } from '@nestjs/typeorm';
+import { RefreshToken } from '../auth/entities/refresh-token.entity.js';
+import { VerificationToken } from '../auth/entities/verification-token.entity.js';
 import { Cart } from '../cart/entities/cart.entity.js';
 import { CartItem } from '../cart/entities/cart-item.entity.js';
 import { Category } from '../categories/entities/category.entity.js';
@@ -17,6 +19,8 @@ export const entities = [
   Order,
   OrderItem,
   Review,
+  RefreshToken,
+  VerificationToken,
 ];
 
 /**

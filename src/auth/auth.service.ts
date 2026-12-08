@@ -52,8 +52,10 @@ export class AuthService {
 
   async login(dto: LoginDto) {
     const user = await this.users.findOneBy({ email: dto.email });
+    // a Google-only account has no password, so password login never works for it
     const valid =
-      user !== null && (await bcrypt.compare(dto.password, user.passwordHash));
+      user?.passwordHash != null &&
+      (await bcrypt.compare(dto.password, user.passwordHash));
 
     if (!user || !valid) {
       throw new UnauthorizedException('Invalid email or password');
