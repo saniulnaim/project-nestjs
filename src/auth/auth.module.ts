@@ -3,7 +3,10 @@ import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from '../users/entities/user.entity.js';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { ACCESS_TOKEN_TTL, getJwtSecret } from './auth-user.js';
+import { AUTH_RATE_LIMIT_WINDOW_MS, AuthThrottlerGuard, authRateLimitMax } from './auth-throttler.guard.js';
+import { GoogleVerifier, RealGoogleVerifier } from './google.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { RefreshToken } from './entities/refresh-token.entity.js';
@@ -18,6 +21,7 @@ import { VerifiedGuard } from './verified.guard.js';
   imports: [
     TypeOrmModule.forFeature([User, RefreshToken, VerificationToken]),
     MailModule,
+    ThrottlerModule.forRoot([{ ttl: AUTH_RATE_LIMIT_WINDOW_MS, limit: authRateLimitMax }]),
     PassportModule,
     JwtModule.registerAsync({
       useFactory: () => ({
@@ -27,7 +31,15 @@ import { VerifiedGuard } from './verified.guard.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, JwtAuthGuard, RolesGuard, VerifiedGuard],
+  providers: [
+    AuthService,
+    JwtStrategy,
+    JwtAuthGuard,
+    RolesGuard,
+    VerifiedGuard,
+    AuthThrottlerGuard,
+    { provide: GoogleVerifier, useClass: RealGoogleVerifier },
+  ],
   // other modules guard their routes with JwtAuthGuard + RolesGuard (+ VerifiedGuard)
   exports: [JwtAuthGuard, RolesGuard, VerifiedGuard],
 })

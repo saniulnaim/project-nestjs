@@ -15,7 +15,7 @@ is different in NestJS and tracks which steps are built.
 | 4 | `POST /auth/logout`, `/logout-all`, `/change-password` | done |
 | 5 | Email verification, `VerifiedGuard` on checkout | done |
 | 6 | `POST /auth/forgot-password`, `/reset-password` | done |
-| 7 | `POST /auth/google`, rate limits (`@nestjs/throttler`) | |
+| 7 | `POST /auth/google`, rate limits (`@nestjs/throttler`) | done |
 
 ## Database (step 1)
 
@@ -139,3 +139,30 @@ Google id.
 - A Google-only account (no password) can use this to set its first password.
 - Known gap (Day 14): an unknown address returns faster than a known one (no token write, no
   mail), so timing can still tell them apart; and a mailer failure on a known address is a 500.
+
+## Google sign-in and rate limits (step 7)
+
+New dependencies: `google-auth-library`, `@nestjs/throttler`.
+
+**`POST /auth/google`** `{ idToken }` works like Express: find by `googleId`, else link an existing
+account with the same email (Google has confirmed it), else create a verified, password-less
+account. Unverified Google email 401 `Google email is not verified`; bad token 401
+`Invalid Google token`; email already linked to another Google id 409; `GOOGLE_CLIENT_ID` unset
+503 `Google login is not configured`.
+`GoogleVerifier` is an abstract class (like `Mailer`), bound to `RealGoogleVerifier` in
+`AuthModule`. Tests swap it with `overrideProvider(GoogleVerifier).useValue(fake)`, so no network
+is needed.
+
+**Rate limits:** `AuthThrottlerGuard` (extends `ThrottlerGuard`) is put on `login`, `google`,
+`forgot-password` and `reset-password` only, with `@UseGuards`, not globally.
+- Window 15 minutes, limit `AUTH_RATE_LIMIT_MAX` (default 10), read on every request
+  (`limit` is a function), per IP. Over the limit: 429 `Too many attempts, try again later`
+  with a `Retry-After` header.
+- The throttler key contains controller + handler + IP, so each route has its own counter.
+- Counters are in memory (per app instance): several servers would need a shared storage, such
+  as Redis. Each test app starts with empty counters; `vitest.config.e2e.ts` sets the limit to
+  10000 so ordinary tests never hit it.
+- Difference from Express: Express uses `express-rate-limit` middleware per route; Nest uses a
+  guard on the route. Same behaviour, different place in the request pipeline.
+
+New env variables (also in `.env.example`): `APP_URL`, `GOOGLE_CLIENT_ID`, `AUTH_RATE_LIMIT_MAX`.

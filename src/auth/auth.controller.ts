@@ -13,12 +13,14 @@ import { CurrentUser } from './current-user.decorator.js';
 import {
   changePasswordSchema,
   forgotPasswordSchema,
+  googleLoginSchema,
   resetPasswordSchema,
   loginSchema,
   refreshSchema,
   registerSchema,
   type ChangePasswordDto,
   type ForgotPasswordDto,
+  type GoogleLoginDto,
   type ResetPasswordDto,
   type LoginDto,
   type RefreshDto,
@@ -26,6 +28,7 @@ import {
   type VerifyEmailQuery,
   verifyEmailQuerySchema,
 } from './dto/auth.dto.js';
+import { AuthThrottlerGuard } from './auth-throttler.guard.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 
 @Controller('auth')
@@ -38,9 +41,17 @@ export class AuthController {
   }
 
   @Post('login')
+  @UseGuards(AuthThrottlerGuard)
   @HttpCode(200)
   login(@ZodBody(loginSchema) dto: LoginDto) {
     return this.authService.login(dto);
+  }
+
+  @Post('google')
+  @HttpCode(200)
+  @UseGuards(AuthThrottlerGuard)
+  google(@ZodBody(googleLoginSchema) dto: GoogleLoginDto) {
+    return this.authService.googleLogin(dto);
   }
 
   @Post('refresh')
@@ -90,6 +101,7 @@ export class AuthController {
   }
 
   @Post('forgot-password')
+  @UseGuards(AuthThrottlerGuard)
   @HttpCode(202)
   async forgotPassword(@ZodBody(forgotPasswordSchema) dto: ForgotPasswordDto) {
     await this.authService.forgotPassword(dto);
@@ -97,6 +109,7 @@ export class AuthController {
   }
 
   @Post('reset-password')
+  @UseGuards(AuthThrottlerGuard)
   @HttpCode(204)
   resetPassword(@ZodBody(resetPasswordSchema) dto: ResetPasswordDto) {
     return this.authService.resetPassword(dto);

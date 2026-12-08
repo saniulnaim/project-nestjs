@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Logger,
+  HttpException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -13,6 +14,7 @@ import { User } from '../users/entities/user.entity.js';
 import type {
   ChangePasswordDto,
   ForgotPasswordDto,
+  GoogleLoginDto,
   ResetPasswordDto,
   LoginDto,
   RefreshDto,
@@ -21,6 +23,7 @@ import type {
 import { RefreshToken } from './entities/refresh-token.entity.js';
 import { VerificationToken, TokenType } from './entities/verification-token.entity.js';
 import { Mailer } from '../mail/mailer.js';
+import { GoogleVerifier } from './google.js';
 import {
   TOKEN_TTL,
   expiresAt,
@@ -52,6 +55,7 @@ export class AuthService {
     private readonly dataSource: DataSource,
     private readonly jwt: JwtService,
     private readonly mailer: Mailer,
+    private readonly google: GoogleVerifier,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -96,6 +100,55 @@ export class AuthService {
     }
 
     return this.session(user);
+  }
+
+  async googleLogin(dto: GoogleLoginDto) {
+    let identity;
+
+    try {
+      identity = await this.google.verify(dto.idToken);
+    } catch (error) {
+      if (error instanceof HttpException) {
+        throw error; // e.g. 503 "not configured"
+      }
+      throw new UnauthorizedException('Invalid Google token');
+    }
+
+    // without this, anyone could claim an address they do not own
+    if (!identity.emailVerified) {
+      throw new UnauthorizedException('Google email is not verified');
+    }
+
+    const byGoogleId = await this.users.findOneBy({ googleId: identity.sub });
+
+    if (byGoogleId) {
+      return this.session(byGoogleId);
+    }
+
+    const byEmail = await this.users.findOneBy({ email: identity.email });
+
+    if (byEmail) {
+      if (byEmail.googleId) {
+        throw new ConflictException('This email is linked to a different Google account');
+      }
+
+      byEmail.googleId = identity.sub;
+      byEmail.emailVerifiedAt ??= new Date();
+
+      return this.session(await this.users.save(byEmail));
+    }
+
+    const created = await this.users.save(
+      this.users.create({
+        email: identity.email,
+        name: identity.name,
+        googleId: identity.sub,
+        passwordHash: null,
+        emailVerifiedAt: new Date(),
+      }),
+    );
+
+    return this.session(created);
   }
 
   async getProfile(id: number) {
