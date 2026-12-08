@@ -36,3 +36,15 @@ export const verifyEmailQuerySchema = z.strictObject({
 });
 
 export type VerifyEmailQuery = z.infer<typeof verifyEmailQuerySchema>;
+
+export const forgotPasswordSchema = z.strictObject({
+  email: z.string().trim().toLowerCase().pipe(z.email()),
+});
+
+export const resetPasswordSchema = z.strictObject({
+  token: z.string().min(1).max(200),
+  newPassword: z.string().min(8).max(72),
+});
+
+export type ForgotPasswordDto = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordDto = z.infer<typeof resetPasswordSchema>;

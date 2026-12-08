@@ -12,10 +12,14 @@ import { AuthService } from './auth.service.js';
 import { CurrentUser } from './current-user.decorator.js';
 import {
   changePasswordSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
   loginSchema,
   refreshSchema,
   registerSchema,
   type ChangePasswordDto,
+  type ForgotPasswordDto,
+  type ResetPasswordDto,
   type LoginDto,
   type RefreshDto,
   type RegisterDto,
@@ -83,6 +87,19 @@ export class AuthController {
   async verifyEmail(@ZodQuery(verifyEmailQuerySchema) query: VerifyEmailQuery) {
     await this.authService.verifyEmail(query.token);
     return { message: 'Email verified' };
+  }
+
+  @Post('forgot-password')
+  @HttpCode(202)
+  async forgotPassword(@ZodBody(forgotPasswordSchema) dto: ForgotPasswordDto) {
+    await this.authService.forgotPassword(dto);
+    return { message: 'If that email has an account, a reset link has been sent' };
+  }
+
+  @Post('reset-password')
+  @HttpCode(204)
+  resetPassword(@ZodBody(resetPasswordSchema) dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto);
   }
 
   @Get('me')

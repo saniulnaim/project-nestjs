@@ -12,6 +12,8 @@ import { DataSource, EntityManager, IsNull, Repository } from 'typeorm';
 import { User } from '../users/entities/user.entity.js';
 import type {
   ChangePasswordDto,
+  ForgotPasswordDto,
+  ResetPasswordDto,
   LoginDto,
   RefreshDto,
   RegisterDto,
@@ -185,6 +187,79 @@ export class AuthService {
     await this.dataSource.transaction(async (manager) => {
       await manager.update(User, { id: userId }, { passwordHash });
       await manager.delete(RefreshToken, { userId });
+    });
+  }
+
+  /**
+   * Emails a reset token if the address belongs to a user. The caller always
+   * gets the same answer, so this cannot be used to find out who has an account.
+   */
+  async forgotPassword(dto: ForgotPasswordDto): Promise<void> {
+    const user = await this.users.findOneBy({ email: dto.email });
+
+    if (!user) {
+      return;
+    }
+
+    const token = await this.issueVerificationToken(
+      user.id,
+      TokenType.PASSWORD_RESET,
+      TOKEN_TTL.passwordReset,
+    );
+
+    await this.mailer.send({
+      to: user.email,
+      subject: 'Reset your password',
+      text:
+        `Hi ${user.name},\n\nSomeone asked to reset your password. To choose a new ` +
+        `one, use this token within 1 hour:\n${token}\n\n` +
+        `If it was not you, ignore this email: your password has not changed.\n`,
+    });
+  }
+
+  /**
+   * Sets a new password with a token from the reset email. The token works once.
+   * All refresh tokens are deleted, so every old session ends. Opening the email
+   * proves the address is the user's, so it also counts as verified.
+   */
+  async resetPassword(dto: ResetPasswordDto): Promise<void> {
+    const invalid = () =>
+      new BadRequestException({ message: 'Invalid or expired token' });
+
+    const stored = await this.verificationTokens.findOneBy({
+      tokenHash: hashToken(dto.token),
+    });
+
+    if (
+      !stored ||
+      stored.type !== TokenType.PASSWORD_RESET ||
+      stored.usedAt ||
+      isExpired(stored.expiresAt)
+    ) {
+      throw invalid();
+    }
+
+    const passwordHash = await bcrypt.hash(dto.newPassword, 10);
+
+    await this.dataSource.transaction(async (manager) => {
+      // only one request can flip usedAt from null; a parallel one gets 0 rows
+      const result = await manager.update(
+        VerificationToken,
+        { id: stored.id, usedAt: IsNull() },
+        { usedAt: new Date() },
+      );
+
+      if (!result.affected) {
+        throw invalid();
+      }
+
+      await manager.update(User, { id: stored.userId }, { passwordHash });
+      await manager.update(
+        User,
+        { id: stored.userId, emailVerifiedAt: IsNull() },
+        { emailVerifiedAt: new Date() },
+      );
+      await manager.delete(RefreshToken, { userId: stored.userId });
     });
   }
 

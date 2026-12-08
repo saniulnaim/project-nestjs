@@ -14,7 +14,7 @@ is different in NestJS and tracks which steps are built.
 | 3 | Refresh tokens: `POST /auth/refresh` | done |
 | 4 | `POST /auth/logout`, `/logout-all`, `/change-password` | done |
 | 5 | Email verification, `VerifiedGuard` on checkout | done |
-| 6 | `POST /auth/forgot-password`, `/reset-password` | |
+| 6 | `POST /auth/forgot-password`, `/reset-password` | done |
 | 7 | `POST /auth/google`, rate limits (`@nestjs/throttler`) | |
 
 ## Database (step 1)
@@ -126,3 +126,16 @@ Google id.
   would be stale for up to 15 minutes. Reading orders and using the cart stay open.
 - Tests that need checkout use `registerCustomer()` from `test/helpers.ts`, which marks the
   user verified. `test/auth-verify.e2e-spec.ts` registers through the API instead.
+
+## Forgot and reset password (step 6)
+
+- `POST /auth/forgot-password` `{ email }` -> always 202 `If that email has an account, a reset
+  link has been sent`. An unknown address gets the same answer and no email. The token is valid
+  1 hour, single use; a new request deletes older unused reset tokens.
+- `POST /auth/reset-password` `{ token, newPassword }` -> 204. Unknown, used, expired or
+  wrong-type (an email-verify token) gives the same 400 `Invalid or expired token`. Failed
+  validation does not use the token up. In one transaction: token marked used (parallel
+  requests: one wins), password set, email marked verified, all refresh tokens deleted.
+- A Google-only account (no password) can use this to set its first password.
+- Known gap (Day 14): an unknown address returns faster than a known one (no token write, no
+  mail), so timing can still tell them apart; and a mailer failure on a known address is a 500.
