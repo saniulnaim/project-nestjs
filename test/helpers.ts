@@ -29,6 +29,11 @@ export async function registerCustomer(
   const res = await request(app.getHttpServer())
     .post('/auth/register')
     .send({ email, password: 'password123', name: 'Jane' });
+  // checkout needs a verified email; tests of the verification flow itself
+  // register through the API directly
+  await app
+    .get<Repository<User>>(getRepositoryToken(User))
+    .update({ email }, { emailVerifiedAt: new Date() });
   return res.body.token;
 }
 

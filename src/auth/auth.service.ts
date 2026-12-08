@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  Logger,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -16,6 +17,8 @@ import type {
   RegisterDto,
 } from './dto/auth.dto.js';
 import { RefreshToken } from './entities/refresh-token.entity.js';
+import { VerificationToken, TokenType } from './entities/verification-token.entity.js';
+import { Mailer } from '../mail/mailer.js';
 import {
   TOKEN_TTL,
   expiresAt,
@@ -29,18 +32,24 @@ const toPublicUser = (user: User) => ({
   email: user.email,
   name: user.name,
   role: user.role,
+  emailVerified: user.emailVerifiedAt !== null,
   createdAt: user.createdAt,
   updatedAt: user.updatedAt,
 });
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     @InjectRepository(User) private readonly users: Repository<User>,
     @InjectRepository(RefreshToken)
     private readonly refreshTokens: Repository<RefreshToken>,
+    @InjectRepository(VerificationToken)
+    private readonly verificationTokens: Repository<VerificationToken>,
     private readonly dataSource: DataSource,
     private readonly jwt: JwtService,
+    private readonly mailer: Mailer,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -63,6 +72,12 @@ export class AuthService {
         }
         throw error;
       });
+
+    // best effort: a mail problem must not make registration fail; the user can
+    // ask for a new link with POST /auth/send-verification
+    await this.sendVerificationEmail(user).catch((error: unknown) =>
+      this.logger.error('Could not send verification email', error),
+    );
 
     return this.session(user);
   }
@@ -170,6 +185,104 @@ export class AuthService {
     await this.dataSource.transaction(async (manager) => {
       await manager.update(User, { id: userId }, { passwordHash });
       await manager.delete(RefreshToken, { userId });
+    });
+  }
+
+  /** Sends a fresh verification link to the logged-in user. */
+  async sendVerification(userId: number): Promise<void> {
+    const user = await this.users.findOneBy({ id: userId });
+
+    if (!user) {
+      throw new UnauthorizedException('Unauthorized');
+    }
+
+    if (user.emailVerifiedAt) {
+      throw new ConflictException('Email already verified');
+    }
+
+    await this.sendVerificationEmail(user);
+  }
+
+  /**
+   * Marks the email as verified. An unknown, used or expired token all give the
+   * same 400, so the response does not say which one it was.
+   */
+  async verifyEmail(token: string): Promise<void> {
+    const invalid = () =>
+      new BadRequestException({ message: 'Invalid or expired token' });
+
+    const stored = await this.verificationTokens.findOneBy({
+      tokenHash: hashToken(token),
+    });
+
+    if (
+      !stored ||
+      stored.type !== TokenType.EMAIL_VERIFY ||
+      stored.usedAt ||
+      isExpired(stored.expiresAt)
+    ) {
+      throw invalid();
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      // only one request can flip usedAt from null; a parallel one gets 0 rows
+      const result = await manager.update(
+        VerificationToken,
+        { id: stored.id, usedAt: IsNull() },
+        { usedAt: new Date() },
+      );
+
+      if (!result.affected) {
+        throw invalid();
+      }
+
+      await manager.update(
+        User,
+        { id: stored.userId, emailVerifiedAt: IsNull() },
+        { emailVerifiedAt: new Date() },
+      );
+    });
+  }
+
+  /**
+   * Creates a single-use token of the given type and returns the plain token
+   * once (it goes into an email). Older unused tokens of the same type are
+   * deleted, so only the newest link works.
+   */
+  private async issueVerificationToken(
+    userId: number,
+    type: TokenType,
+    ttlMs: number,
+  ): Promise<string> {
+    const { token, hash } = generateToken();
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.delete(VerificationToken, { userId, type, usedAt: IsNull() });
+      await manager.insert(VerificationToken, {
+        userId,
+        type,
+        tokenHash: hash,
+        expiresAt: expiresAt(ttlMs),
+      });
+    });
+
+    return token;
+  }
+
+  private async sendVerificationEmail(user: User): Promise<void> {
+    const token = await this.issueVerificationToken(
+      user.id,
+      TokenType.EMAIL_VERIFY,
+      TOKEN_TTL.emailVerify,
+    );
+    const appUrl = process.env.APP_URL ?? 'http://localhost:3000';
+
+    await this.mailer.send({
+      to: user.email,
+      subject: 'Verify your email address',
+      text:
+        `Hi ${user.name},\n\nConfirm your email address by opening this link ` +
+        `(valid for 24 hours):\n${appUrl}/auth/verify-email?token=${token}\n`,
     });
   }
 

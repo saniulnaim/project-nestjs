@@ -7,13 +7,17 @@ import { ACCESS_TOKEN_TTL, getJwtSecret } from './auth-user.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { RefreshToken } from './entities/refresh-token.entity.js';
+import { VerificationToken } from './entities/verification-token.entity.js';
+import { MailModule } from '../mail/mail.module.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { JwtStrategy } from './jwt.strategy.js';
 import { RolesGuard } from './roles.guard.js';
+import { VerifiedGuard } from './verified.guard.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, RefreshToken]),
+    TypeOrmModule.forFeature([User, RefreshToken, VerificationToken]),
+    MailModule,
     PassportModule,
     JwtModule.registerAsync({
       useFactory: () => ({
@@ -23,8 +27,8 @@ import { RolesGuard } from './roles.guard.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, JwtAuthGuard, RolesGuard],
-  // other modules guard their routes with JwtAuthGuard + RolesGuard
-  exports: [JwtAuthGuard, RolesGuard],
+  providers: [AuthService, JwtStrategy, JwtAuthGuard, RolesGuard, VerifiedGuard],
+  // other modules guard their routes with JwtAuthGuard + RolesGuard (+ VerifiedGuard)
+  exports: [JwtAuthGuard, RolesGuard, VerifiedGuard],
 })
 export class AuthModule {}

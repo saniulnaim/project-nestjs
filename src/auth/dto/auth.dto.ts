@@ -30,3 +30,9 @@ export const changePasswordSchema = z
   });
 
 export type ChangePasswordDto = z.infer<typeof changePasswordSchema>;
+
+export const verifyEmailQuerySchema = z.strictObject({
+  token: z.string().min(1).max(200),
+});
+
+export type VerifyEmailQuery = z.infer<typeof verifyEmailQuerySchema>;

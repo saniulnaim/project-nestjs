@@ -6,7 +6,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
-import { ZodBody } from '../common/docs/zod-params.js';
+import { ZodBody, ZodQuery } from '../common/docs/zod-params.js';
 import type { AuthUser } from './auth-user.js';
 import { AuthService } from './auth.service.js';
 import { CurrentUser } from './current-user.decorator.js';
@@ -19,6 +19,8 @@ import {
   type LoginDto,
   type RefreshDto,
   type RegisterDto,
+  type VerifyEmailQuery,
+  verifyEmailQuerySchema,
 } from './dto/auth.dto.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 
@@ -66,6 +68,21 @@ export class AuthController {
     @ZodBody(changePasswordSchema) dto: ChangePasswordDto,
   ) {
     return this.authService.changePassword(user.id, dto);
+  }
+
+  @Post('send-verification')
+  @HttpCode(202)
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  async sendVerification(@CurrentUser() user: AuthUser) {
+    await this.authService.sendVerification(user.id);
+    return { message: 'Verification email sent' };
+  }
+
+  @Get('verify-email')
+  async verifyEmail(@ZodQuery(verifyEmailQuerySchema) query: VerifyEmailQuery) {
+    await this.authService.verifyEmail(query.token);
+    return { message: 'Email verified' };
   }
 
   @Get('me')

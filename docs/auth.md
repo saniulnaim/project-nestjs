@@ -13,7 +13,7 @@ is different in NestJS and tracks which steps are built.
 | 2 | Token helper, `Mailer` provider | done |
 | 3 | Refresh tokens: `POST /auth/refresh` | done |
 | 4 | `POST /auth/logout`, `/logout-all`, `/change-password` | done |
-| 5 | Email verification, `VerifiedGuard` on checkout | |
+| 5 | Email verification, `VerifiedGuard` on checkout | done |
 | 6 | `POST /auth/forgot-password`, `/reset-password` | |
 | 7 | `POST /auth/google`, rate limits (`@nestjs/throttler`) | |
 
@@ -111,3 +111,18 @@ Google id.
 - **Nest trap:** the global `AllExceptionsFilter` turns `new BadRequestException('text')` into
   `Invalid JSON body` (that form carries `error: 'Bad Request'`, which the filter uses to spot
   body-parser errors). Throw `new BadRequestException({ message: '...' })` instead.
+
+## Email verification (step 5)
+
+- `register` sends a verification email (24 h link) through `Mailer`. It is best effort: if the
+  mailer throws, the error is logged and registration still succeeds.
+- `GET /auth/verify-email?token=...` -> 200 `Email verified`. Unknown, used, expired or
+  wrong-type token: the same 400 `Invalid or expired token`. Single use; parallel requests: one wins.
+- `POST /auth/send-verification` (JWT) -> 202; 409 `Email already verified`. Older unused links
+  are deleted, so only the newest works.
+- `GET /auth/me` and the session responses include `emailVerified`.
+- `VerifiedGuard` (`src/auth/verified.guard.ts`) is used after `JwtAuthGuard` on `POST /orders`
+  only: 403 `Email not verified`. It reads the flag from the database, because a JWT claim
+  would be stale for up to 15 minutes. Reading orders and using the cart stay open.
+- Tests that need checkout use `registerCustomer()` from `test/helpers.ts`, which marks the
+  user verified. `test/auth-verify.e2e-spec.ts` registers through the API instead.

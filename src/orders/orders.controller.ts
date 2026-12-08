@@ -13,6 +13,7 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { RolesGuard } from '../auth/roles.guard.js';
+import { VerifiedGuard } from '../auth/verified.guard.js';
 import { idPipe } from '../common/pipes/id.pipe.js';
 import { ZodBody, ZodQuery } from '../common/docs/zod-params.js';
 import { Role } from '../users/entities/user.entity.js';
@@ -31,6 +32,7 @@ export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
   @Post()
+  @UseGuards(VerifiedGuard)
   checkout(@CurrentUser() user: AuthUser) {
     return this.ordersService.checkout(user.id);
   }
